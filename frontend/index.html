@@ -274,7 +274,7 @@ patientNameEl.value = (session && session.user && session.user.role === "patient
 if ((session && session.user && session.user.mobileVerified) || prefs.mobileVerified) {
   document.getElementById("patientVerifiedPill").classList.remove("hidden");
 }
-document.getElementById("verifyMobileBtn").addEventListener("click", () => { window.location.href = "register.html"; });
+document.getElementById("verifyMobileBtn").addEventListener("click", () => { window.location.href = "signin.html#register"; });
 window.addEventListener("tc:user-registered", (ev) => {
   const u = ev.detail && ev.detail.user;
   if (!u) return;
@@ -508,7 +508,7 @@ document.getElementById("confirmBookBtn").addEventListener("click", async () => 
   const pname = patientNameEl.value.trim();
   const pid = patientIdEl.value.trim();
   if (!pid) {
-    errEl.innerHTML = `Please <a href="register.html" class="underline text-[#4F46E5]">register with your 10-digit mobile</a> or <a href="signin.html" class="underline text-[#4F46E5]">sign in</a> to get a Registration ID before booking.`;
+    errEl.innerHTML = `Please <a href="signin.html#register" class="underline text-[#4F46E5]">register with your 10-digit mobile</a> or <a href="signin.html" class="underline text-[#4F46E5]">sign in</a> to get a Registration ID before booking.`;
     errEl.classList.remove("hidden");
     return;
   }

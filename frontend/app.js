@@ -183,19 +183,17 @@ function buildNavbar(active) {
          <span>${session.user.name} (${session.user.role})</span>
        </span>
        <button id="navLogoutBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#DC2626] bg-white/80">Sign Out</button>`
-    : `<a id="navSignInLink" href="signin.html" class="ml-2 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white/80 ${active === 'signin' ? 'ring-2 ring-[#4F46E5]' : ''}">Sign In</a>
-       <a id="navLoginLink" href="login.html" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white/80 ${active === 'login' ? 'ring-2 ring-[#4F46E5]' : ''}">Login</a>
-       <a id="navRegisterLink" href="register.html" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0E9A9A] text-white shadow-sm ${active === 'register' ? 'ring-2 ring-[#0F2A5C]' : ''}">Register</a>`;
+    : `<a id="navSignInLink" href="signin.html" class="ml-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0E9A9A] text-white shadow-sm ${active === 'signin' || active === 'register' ? 'ring-2 ring-[#0F2A5C]' : ''}">Sign In / Register</a>
+       <a id="navLoginLink" href="login.html" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white/80 ${active === 'login' ? 'ring-2 ring-[#4F46E5]' : ''}">Staff Login</a>`;
 
   const authMobileHtml = isSignedIn
     ? `<div class="pt-2 border-t border-slate-200 flex gap-2">
          <span class="flex-1 text-left px-3.5 py-2 rounded-xl text-xs font-semibold border border-emerald-300 text-[#0F2A5C] bg-emerald-50">${session.user.name} (${session.user.userId})</span>
          <button id="navLogoutBtnMobile" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#DC2626] text-white">Sign Out</button>
        </div>`
-    : `<div class="pt-2 border-t border-slate-200 grid grid-cols-3 gap-2 text-center">
-         <a href="signin.html" class="px-2 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white">Sign In</a>
-         <a href="login.html" class="px-2 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white">Login</a>
-         <a href="register.html" class="px-2 py-2 rounded-xl text-xs font-semibold bg-[#0E9A9A] text-white">Register</a>
+    : `<div class="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2 text-center">
+         <a href="signin.html" class="px-2 py-2 rounded-xl text-xs font-semibold bg-[#0E9A9A] text-white">Sign In / Register</a>
+         <a href="login.html" class="px-2 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-[#0F2A5C] bg-white">Staff Login</a>
        </div>`;
 
   navEl.innerHTML = `
