@@ -437,6 +437,108 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
+  MonitoringDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-dashboard'
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "HTTP API Requests, 4xx & 5xx (${HttpApi})",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                  [ "AWS/ApiGateway", "Count", "ApiId", "${HttpApi}", { "label": "Total Requests" } ],
+                  [ ".", "4xx", ".", ".", { "label": "4xx (incl. 409 conflict)", "color": "#D97706" } ],
+                  [ ".", "5xx", ".", ".", { "label": "5xx Errors", "color": "#DC2626" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "HTTP API Latency & WebSocket Traffic",
+                "region": "${AWS::Region}",
+                "period": 60,
+                "metrics": [
+                  [ "AWS/ApiGateway", "Latency", "ApiId", "${HttpApi}", { "stat": "Average", "label": "HTTP Avg Latency (ms)" } ],
+                  [ ".", "ConnectCount", "ApiId", "${WebSocketApi}", { "stat": "Sum", "label": "WS Connects" } ],
+                  [ ".", "MessageCount", "ApiId", "${WebSocketApi}", { "stat": "Sum", "label": "WS Messages" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Invocations (All 7 Functions)",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                  [ "AWS/Lambda", "Invocations", "FunctionName", "${AWS::StackName}-scheduling-fn" ],
+                  [ "...", "${AWS::StackName}-queue-fn" ],
+                  [ "...", "${AWS::StackName}-realtime-fn" ],
+                  [ "...", "${AWS::StackName}-consult-fn" ],
+                  [ "...", "${AWS::StackName}-notify-fn" ],
+                  [ "...", "${AWS::StackName}-admin-fn" ],
+                  [ "...", "${AWS::StackName}-auth-fn" ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Errors & Avg Duration (ms)",
+                "region": "${AWS::Region}",
+                "period": 60,
+                "metrics": [
+                  [ "AWS/Lambda", "Errors", "FunctionName", "${AWS::StackName}-scheduling-fn", { "stat": "Sum" } ],
+                  [ "...", "${AWS::StackName}-queue-fn", { "stat": "Sum" } ],
+                  [ "...", "${AWS::StackName}-auth-fn", { "stat": "Sum" } ],
+                  [ ".", "Duration", "FunctionName", "${AWS::StackName}-scheduling-fn", { "stat": "Average" } ],
+                  [ "...", "${AWS::StackName}-queue-fn", { "stat": "Average" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 12, "width": 12, "height": 6,
+              "properties": {
+                "title": "DynamoDB Read / Write Capacity Units",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "metrics": [
+                  [ "AWS/DynamoDB", "ConsumedReadCapacityUnits", "TableName", "${AWS::StackName}-Slots" ],
+                  [ ".", "ConsumedWriteCapacityUnits", ".", "." ],
+                  [ ".", "ConsumedReadCapacityUnits", ".", "${AWS::StackName}-Queue" ],
+                  [ ".", "ConsumedWriteCapacityUnits", ".", "." ],
+                  [ ".", "ConsumedReadCapacityUnits", ".", "${AWS::StackName}-Appointments" ],
+                  [ ".", "ConsumedWriteCapacityUnits", ".", "." ]
+                ]
+              }
+            },
+            {
+              "type": "log",
+              "x": 12, "y": 12, "width": 12, "height": 6,
+              "properties": {
+                "title": "Recent Lambda Logs (ap-south-1)",
+                "region": "${AWS::Region}",
+                "query": "SOURCE '/aws/lambda/${AWS::StackName}-scheduling-fn' | SOURCE '/aws/lambda/${AWS::StackName}-queue-fn' | SOURCE '/aws/lambda/${AWS::StackName}-auth-fn' | SOURCE '/aws/lambda/${AWS::StackName}-admin-fn' | fields @timestamp, @logStream, @message | sort @timestamp desc | limit 25",
+                "view": "table"
+              }
+            }
+          ]
+        }
+
   FrontendBucket:
     Type: AWS::S3::Bucket
     Properties:
@@ -470,6 +572,9 @@ Outputs:
   HttpApiUrl:
     Description: HTTP API base URL - copy into frontend/config.js as API_URL
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  CloudWatchDashboardUrl:
+    Description: AWS CloudWatch Dashboard URL in ap-south-1
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}-dashboard'
   WebSocketUrl:
     Description: WebSocket URL - copy into frontend/config.js as WS_URL
     Value: !Sub 'wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/Prod'
