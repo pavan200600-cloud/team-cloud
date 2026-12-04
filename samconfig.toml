@@ -1,0 +1,14 @@
+# Team Cloud - CLOUDNEX Round 2 MVP
+# Region is ap-south-1 (Mumbai) only. All writes go to Mumbai.
+# First deploy: sam deploy --guided  (then sam deploy uses this file)
+version = 0.1
+
+[default]
+[default.deploy]
+[default.deploy.parameters]
+stack_name = "tele-consultation-mvp"
+s3_prefix = "tele-consultation-mvp"
+region = "ap-south-1"
+confirm_changeset = false
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true

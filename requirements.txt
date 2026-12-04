@@ -1,0 +1,3 @@
+# Lambda uses the boto3 already in the AWS Lambda runtime.
+# This file is only for the local seed script.
+boto3>=1.34

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Consultation Room | Team Cloud Care</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+<header class="sticky top-0 z-40 glass-nav">
+  <nav id="appNavbar"></nav>
+</header>
+
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-8 space-y-6">
+
+  <!-- Room Header -->
+  <section class="glass-card rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 card-animate card-delay-1">
+    <div>
+      <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-[#16A34A]">
+        <span class="live-dot"></span>Consultation Room Active
+      </span>
+      <h1 class="text-2xl font-extrabold text-[#0F2A5C] mt-1">Tele-Consultation Video Room</h1>
+      <p id="roomMeta" class="text-xs text-slate-500 mt-0.5"></p>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="glass-subcard rounded-2xl px-4 py-2 text-center">
+        <div class="text-[10px] font-bold uppercase text-slate-500">Duration</div>
+        <div id="callTimer" class="text-lg font-extrabold text-[#0F2A5C] tabular-nums">00:00</div>
+      </div>
+      <a id="backPortalLink" href="index.html" class="btn-link glass-subcard px-4 py-2.5 rounded-xl text-xs font-semibold text-[#0F2A5C]">
+        &larr; Back to Portal
+      </a>
+    </div>
+  </section>
+
+  <!-- Video Stage + Clinical Panel -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Camera & Audio Stage -->
+    <section class="lg:col-span-8 glass-card rounded-3xl p-5 space-y-4 card-animate card-delay-2">
+      <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center border border-slate-800">
+        <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <div id="cameraFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center text-white bg-gradient-to-br from-[#0F2A5C] to-slate-900 p-6 text-center">
+          <div class="w-16 h-16 rounded-full bg-white/15 flex items-center justify-center text-2xl font-extrabold mb-3" id="avatarInitial">C</div>
+          <div class="font-bold text-base" id="fallbackTitle">Camera Off or Permission Not Granted</div>
+          <p class="text-xs text-slate-300 mt-1 max-w-sm">You can continue using audio, clinical notes, and prescription sharing, or click Enable Camera below.</p>
+        </div>
+        <div class="absolute bottom-3 left-3 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900/75 text-white backdrop-blur">
+          <span id="roleTag">Participant</span> &middot; <span id="mediaStatusLabel">Initializing media...</span>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="toggleMicBtn" type="button" class="w-full sm:w-auto bg-[#4F46E5] text-white font-semibold px-5 py-2.5 rounded-xl text-sm">
+          Mute Mic
+        </button>
+        <button id="toggleCamBtn" type="button" class="w-full sm:w-auto bg-[#0E9A9A] text-white font-semibold px-5 py-2.5 rounded-xl text-sm">
+          Turn Camera Off
+        </button>
+        <button id="retryMediaBtn" type="button" class="w-full sm:w-auto glass-subcard text-[#0F2A5C] font-semibold px-5 py-2.5 rounded-xl text-sm">
+          Retry Camera/Mic
+        </button>
+        <button id="endCallBtn" type="button" class="w-full sm:w-auto bg-[#DC2626] text-white font-semibold px-6 py-2.5 rounded-xl text-sm">
+          Leave Room
+        </button>
+      </div>
+    </section>
+
+    <!-- Consultation Notes & Report Panel -->
+    <section class="lg:col-span-4 glass-card rounded-3xl p-5 space-y-4 card-animate card-delay-3">
+      <h2 class="text-lg font-extrabold text-[#0F2A5C] border-b border-slate-200/70 pb-3">Consultation Notes &amp; Prescription</h2>
+
+      <div id="doctorNotesBox" class="space-y-3 hidden">
+        <label for="consultNoteInput" class="block text-xs font-bold uppercase text-slate-500">Clinical Summary / Prescription</label>
+        <textarea id="consultNoteInput" rows="5" class="glass-input w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder="Enter diagnosis, dosage, and follow-up instructions..."></textarea>
+        <button id="saveConsultNoteBtn" type="button" class="w-full bg-[#16A34A] text-white font-semibold rounded-xl py-2.5 text-sm">
+          Save Report to Appointment
+        </button>
+        <p id="saveConsultStatus" class="text-xs font-semibold"></p>
+      </div>
+
+      <div id="patientReportBox" class="space-y-3">
+        <p class="text-xs text-slate-600">When your doctor saves a clinical summary or report during the consultation, it appears here immediately.</p>
+        <button id="checkReportBtn" type="button" class="w-full bg-[#4F46E5] text-white font-semibold rounded-xl py-2.5 text-sm">
+          Check Uploaded Prescription / Report
+        </button>
+        <div id="patientReportResult" class="text-xs text-slate-700"></div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer id="appFooter" class="glass-nav border-t border-slate-200/70 mt-10"></footer>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const appointmentId = params.get("appointmentId") || "";
+const meetingId = params.get("meetingId") || ("ROOM-" + Math.random().toString(36).slice(2, 8).toUpperCase());
+const role = params.get("role") === "doctor" ? "doctor" : "patient";
+
+buildNavbar(role === "doctor" ? "doctor" : "queue");
+buildFooter();
+initCardAnimations();
+
+document.getElementById("roomMeta").textContent =
+  `Room ID: ${meetingId}${appointmentId ? " · Appointment ID: " + appointmentId : ""}`;
+document.getElementById("roleTag").textContent = role === "doctor" ? "Doctor" : "Patient";
+document.getElementById("avatarInitial").textContent = role === "doctor" ? "Dr" : "Pt";
+document.getElementById("backPortalLink").href = role === "doctor" ? "doctor.html" : "index.html";
+
+if (role === "doctor") {
+  document.getElementById("doctorNotesBox").classList.remove("hidden");
+  document.getElementById("patientReportBox").classList.add("hidden");
+}
+
+let mediaStream = null;
+let micEnabled = true;
+let camEnabled = true;
+let seconds = 0;
+
+setInterval(() => {
+  seconds += 1;
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  document.getElementById("callTimer").textContent = `${mm}:${ss}`;
+}, 1000);
+
+async function startMedia() {
+  const videoEl = document.getElementById("localVideo");
+  const fallback = document.getElementById("cameraFallback");
+  const statusEl = document.getElementById("mediaStatusLabel");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    fallback.classList.remove("hidden");
+    statusEl.textContent = "Browser media API unavailable";
+    return;
+  }
+  try {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => t.stop());
+    }
+    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    videoEl.srcObject = mediaStream;
+    fallback.classList.add("hidden");
+    micEnabled = true;
+    camEnabled = true;
+    statusEl.textContent = "Camera & Mic Active";
+    document.getElementById("toggleMicBtn").textContent = "Mute Mic";
+    document.getElementById("toggleCamBtn").textContent = "Turn Camera Off";
+  } catch (e) {
+    fallback.classList.remove("hidden");
+    statusEl.textContent = "Audio/Video inactive (camera permission unavailable)";
+  }
+}
+
+document.getElementById("toggleMicBtn").addEventListener("click", () => {
+  if (!mediaStream) return;
+  micEnabled = !micEnabled;
+  mediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+  document.getElementById("toggleMicBtn").textContent = micEnabled ? "Mute Mic" : "Unmute Mic";
+  showToast(micEnabled ? "Microphone unmuted" : "Microphone muted", "info");
+});
+
+document.getElementById("toggleCamBtn").addEventListener("click", () => {
+  if (!mediaStream) return;
+  camEnabled = !camEnabled;
+  mediaStream.getVideoTracks().forEach((t) => { t.enabled = camEnabled; });
+  document.getElementById("cameraFallback").classList.toggle("hidden", camEnabled);
+  document.getElementById("toggleCamBtn").textContent = camEnabled ? "Turn Camera Off" : "Turn Camera On";
+});
+
+document.getElementById("retryMediaBtn").addEventListener("click", startMedia);
+
+document.getElementById("endCallBtn").addEventListener("click", () => {
+  if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
+  window.location.href = role === "doctor" ? "doctor.html" : "index.html";
+});
+
+document.getElementById("saveConsultNoteBtn").addEventListener("click", async () => {
+  const statusEl = document.getElementById("saveConsultStatus");
+  const note = document.getElementById("consultNoteInput").value.trim();
+  if (!appointmentId) {
+    statusEl.textContent = "No Appointment ID attached to this session.";
+    statusEl.className = "text-xs font-semibold text-[#DC2626]";
+    return;
+  }
+  if (!note) {
+    statusEl.textContent = "Enter consultation notes first.";
+    statusEl.className = "text-xs font-semibold text-[#DC2626]";
+    return;
+  }
+  try {
+    const res = await api(`/appointments/${appointmentId}/report`, {
+      method: "POST",
+      body: JSON.stringify({ fileName: "consultation-summary.txt", contentType: "text/plain", note }),
+    });
+    statusEl.innerHTML = `<span class="text-[#16A34A]">Saved!</span> <a href="${res.downloadUrl}" target="_blank" rel="noopener" class="underline text-[#4F46E5]">Download PDF/Text</a>`;
+    showToast("Consultation report saved to S3!", "success");
+  } catch (e) {
+    statusEl.textContent = e.message;
+    statusEl.className = "text-xs font-semibold text-[#DC2626]";
+  }
+});
+
+document.getElementById("checkReportBtn").addEventListener("click", async () => {
+  const out = document.getElementById("patientReportResult");
+  if (!appointmentId) {
+    out.textContent = "No Appointment ID attached to this room.";
+    return;
+  }
+  try {
+    const rep = await api(`/appointments/${appointmentId}/report`);
+    out.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="font-bold text-[#16A34A]">${rep.reportName}</div>${rep.reportNote ? `<div class="mt-1">${rep.reportNote}</div>` : ""}<a href="${rep.downloadUrl}" target="_blank" rel="noopener" class="inline-block mt-2 underline text-[#4F46E5] font-semibold">Open Report</a></div>`;
+  } catch (e) {
+    out.textContent = e.message;
+  }
+});
+
+startMedia();
+</script>
+</body>
+</html>

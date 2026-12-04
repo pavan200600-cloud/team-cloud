@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Cloud Care - Tele-Consultation &amp; Virtual Queue</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+<!-- Sticky Frosted Glass Navbar -->
+<header class="sticky top-0 z-40 glass-nav">
+  <nav id="appNavbar"></nav>
+</header>
+
+<main id="top" class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-8 space-y-8">
+
+  <!-- Glass Hero Section -->
+  <section class="glass-card rounded-3xl p-6 md:p-10 card-animate card-delay-1">
+    <div class="grid lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 space-y-5">
+        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0E9A9A]/12 text-[#0E9A9A] border border-[#0E9A9A]/20">
+          <span class="live-dot"></span>
+          Karnataka Tele-Consultation Network &middot; ap-south-1
+        </span>
+        <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-[#0F2A5C] leading-[1.12]">
+          Book a doctor in 2 minutes. See your live queue from home.
+        </h1>
+        <p class="text-slate-600 text-sm md:text-base max-w-2xl leading-relaxed">
+          Atomic DynamoDB transactions eliminate double bookings. Watch your queue position and waiting time (patients ahead &times; 10 min) recalculate automatically in real time.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3 pt-1">
+          <a href="#book" class="btn-link w-full sm:w-auto text-center bg-[#4F46E5] text-white font-semibold px-7 py-3.5 rounded-2xl shadow-md shadow-indigo-500/20">
+            Book Now &rarr;
+          </a>
+          <a href="#live-queue" class="btn-link w-full sm:w-auto text-center glass-subcard text-[#0F2A5C] font-semibold px-7 py-3.5 rounded-2xl">
+            Live Virtual Queue
+          </a>
+        </div>
+      </div>
+
+      <!-- Live Network Pulse Glass Panel -->
+      <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+        <div class="glass-subcard rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Hospitals Live</div>
+          <div class="text-3xl font-extrabold text-[#4F46E5] mt-1">5</div>
+          <div class="text-[11px] text-slate-500 mt-1">Davanagere, Bengaluru, Mysuru</div>
+        </div>
+        <div class="glass-subcard rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Consult Pace</div>
+          <div class="text-3xl font-extrabold text-[#0E9A9A] mt-1">10 <span class="text-base font-bold">min</span></div>
+          <div class="text-[11px] text-slate-500 mt-1">Wait = ahead &times; 10 min</div>
+        </div>
+        <div class="glass-subcard rounded-2xl p-4 col-span-2 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-[#0F2A5C]">Selected Clinic Status</div>
+            <div id="heroPulseText" class="text-xs text-slate-600 mt-1">Loading live availability...</div>
+          </div>
+          <span id="heroFreePill" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-100 text-[#16A34A] shrink-0">-- Free</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Book Appointment Glass Wizard -->
+  <section id="book" class="glass-card rounded-3xl p-5 md:p-8 card-animate card-delay-2">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
+      <div>
+        <h2 class="text-xl md:text-2xl font-extrabold text-[#0F2A5C]">Book Appointment</h2>
+        <p class="text-sm text-slate-500">Choose hospital, doctor &amp; date, pick a green time slot, and receive your instant token.</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-semibold">
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#16A34A] border border-emerald-200">Green = Free</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-200">Grey = Booked</span>
+      </div>
+    </div>
+
+    <!-- Visual Hospital Quick Cards -->
+    <div id="hospitalQuickGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mt-5"></div>
+
+    <!-- Step 1, 2, 3 Form Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5">
+      <div>
+        <label for="hospital" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Step 1 &middot; Select Hospital</label>
+        <select id="hospital" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm"></select>
+      </div>
+      <div>
+        <label for="doctor" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Step 2 &middot; Select Doctor</label>
+        <select id="doctor" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm"></select>
+        <p id="doctorMeta" class="text-xs font-semibold text-[#0E9A9A] mt-1.5">Department: General Medicine &middot; Avg time: 10 min</p>
+      </div>
+      <div>
+        <label for="date" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Step 3 &middot; Select Date</label>
+        <input id="date" type="date" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm">
+      </div>
+    </div>
+
+    <!-- Patient Inputs -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 items-end">
+      <div>
+        <label for="patientName" class="block text-xs font-semibold text-slate-600 mb-1">Patient Full Name</label>
+        <input id="patientName" type="text" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Enter patient full name">
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label for="patientId" class="block text-xs font-semibold text-slate-600">Registration / Patient ID</label>
+          <span id="patientVerifiedPill" class="hidden text-[11px] font-bold text-[#16A34A]">&#10003; Mobile Verified</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="patientId" type="text" class="glass-input flex-1 border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Verify mobile to generate ID">
+          <button id="verifyMobileBtn" type="button" class="bg-[#0E9A9A] text-white font-semibold rounded-xl px-3 py-2 text-xs shrink-0">Verify Mobile</button>
+        </div>
+      </div>
+      <div>
+        <button id="loadSlots" type="button" class="w-full bg-[#4F46E5] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+          Refresh Free Slots
+        </button>
+      </div>
+    </div>
+
+    <!-- Slots Grid Container -->
+    <div id="slotsStatus" class="mt-4 text-sm hidden"></div>
+    <div id="slots" class="mt-5">
+      <div class="py-6 text-center text-sm text-slate-500"><span class="spinner mr-2"></span>Loading available slots...</div>
+    </div>
+
+    <!-- Selected Slot Summary Card -->
+    <div id="summaryCard" class="hidden mt-6 glass-subcard border-indigo-300 bg-indigo-50/75 rounded-2xl p-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">Booking Summary</div>
+          <h3 class="text-lg font-extrabold text-[#0F2A5C]" id="summaryTitle">Slot Details</h3>
+          <p class="text-sm text-slate-700" id="summaryDetails"></p>
+          <p class="text-xs font-bold text-[#0E9A9A]" id="summaryTokenPreview"></p>
+        </div>
+        <button id="confirmBookBtn" type="button" class="w-full md:w-auto bg-[#4F46E5] text-white font-semibold px-7 py-3.5 rounded-xl shadow-md shadow-indigo-500/20">
+          Book Appointment
+        </button>
+      </div>
+      <p id="bookError" class="mt-3 text-sm font-semibold text-[#DC2626] hidden"></p>
+    </div>
+
+    <!-- Boarding-Pass Digital Token Card -->
+    <div id="tokenCard" class="hidden mt-6 token-ticket rounded-3xl p-5 md:p-7 token-card-pop">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div class="flex items-start gap-4">
+          <div id="tokenQrBox"></div>
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-[#16A34A]">
+              <span class="live-dot"></span>Confirmed Consultation Token
+            </span>
+            <div class="text-3xl md:text-4xl font-extrabold text-[#0F2A5C] mt-1.5">Token <span id="tcToken">#000</span></div>
+            <p id="tcMeta" class="text-sm text-slate-700 mt-0.5 font-medium"></p>
+            <p class="text-xs text-slate-500 mt-1">Appointment ID: <code id="tcApptId" class="select-all bg-white/80 px-1.5 py-0.5 rounded border border-slate-200"></code></p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center sm:min-w-[230px]">
+          <div class="glass-subcard rounded-2xl p-3.5">
+            <div class="text-xs font-medium text-slate-500">Queue Position</div>
+            <div id="tcPosition" class="text-3xl font-extrabold text-[#0F2A5C] mt-0.5">-</div>
+          </div>
+          <div class="glass-subcard rounded-2xl p-3.5 bg-amber-50/75 border-amber-200">
+            <div class="text-xs font-medium text-amber-800">Estimated Wait</div>
+            <div id="tcWait" class="text-3xl font-extrabold text-[#D97706] mt-0.5">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashed Ticket Divider + Turn Video Action -->
+      <div id="turnVideoArea" class="mt-5 pt-4 border-t-2 border-dashed border-indigo-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p id="turnWaitHint" class="text-xs font-medium text-slate-500">
+          Video Consult button appears automatically when it is your turn (Position 1 / Wait 0 min).
+        </p>
+        <button id="joinVideoBtn" type="button" class="hidden w-full sm:w-auto bg-[#16A34A] text-white font-semibold px-6 py-2.5 rounded-xl text-sm shadow-md">
+          Join Video Consult
+        </button>
+      </div>
+      <div id="videoLinkBox" class="hidden mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-[#0F2A5C]"></div>
+    </div>
+  </section>
+
+  <!-- Live Virtual Queue Section -->
+  <section id="live-queue" class="glass-card rounded-3xl p-5 md:p-8 card-animate card-delay-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
+      <div>
+        <h2 class="text-xl md:text-2xl font-extrabold text-[#0F2A5C]">Live Virtual Queue</h2>
+        <p class="text-sm text-slate-500">Wait = patients ahead &times; 10 min &middot; Your token is highlighted in blue.</p>
+      </div>
+      <span id="liveStatusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-[#D97706]">Connecting...</span>
+    </div>
+
+    <div id="queueError" class="hidden mt-3 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]"></div>
+    <div id="queue" class="mt-4">
+      <div class="py-6 text-center text-sm text-slate-500"><span class="spinner mr-2"></span>Loading live queue...</div>
+    </div>
+
+    <!-- Cancel & Reschedule Glass Bar -->
+    <div class="mt-6 pt-5 border-t border-slate-200/70 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+      <div class="md:col-span-4">
+        <label for="cancelId" class="block text-xs font-semibold text-slate-600 mb-1">Appointment ID</label>
+        <input id="cancelId" type="text" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Auto-filled on booking">
+      </div>
+      <div class="md:col-span-2">
+        <button id="cancelBtn" type="button" class="w-full bg-[#DC2626] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+          Cancel Booking
+        </button>
+      </div>
+      <div class="md:col-span-3">
+        <label for="newTime" class="block text-xs font-semibold text-slate-600 mb-1">New Time (Reschedule)</label>
+        <input id="newTime" type="text" list="freeTimeOptions" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="e.g. 12:00">
+        <datalist id="freeTimeOptions"></datalist>
+      </div>
+      <div class="md:col-span-3">
+        <button id="rescheduleBtn" type="button" class="w-full bg-[#0E9A9A] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+          Reschedule
+        </button>
+      </div>
+    </div>
+    <p id="actionResult" class="mt-3 text-sm font-semibold"></p>
+  </section>
+
+  <!-- My Appointments History Section -->
+  <section id="history" class="glass-card rounded-3xl p-5 md:p-8 card-animate card-delay-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
+      <div>
+        <h2 class="text-xl md:text-2xl font-extrabold text-[#0F2A5C]">My Appointments History</h2>
+        <p class="text-sm text-slate-500">All bookings &amp; private S3 medical reports for your Patient ID.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <select id="historyFilter" class="glass-input border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-[#0F2A5C]">
+          <option value="all">All Statuses</option>
+          <option value="booked">Booked</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button id="loadHistoryBtn" type="button" class="flex-1 sm:flex-none glass-subcard text-[#0F2A5C] font-semibold rounded-xl px-4 py-2 text-sm">
+          Refresh History
+        </button>
+      </div>
+    </div>
+    <div id="historyList" class="mt-4 text-sm">
+      <div class="py-6 text-center text-sm text-slate-500"><span class="spinner mr-2"></span>Loading appointment history...</div>
+    </div>
+  </section>
+
+</main>
+
+<footer id="appFooter" class="glass-nav border-t border-slate-200/70 mt-10"></footer>
+
+<script>
+buildNavbar("home");
+buildFooter();
+initCardAnimations();
+
+const hospitalEl = document.getElementById("hospital");
+const doctorEl = document.getElementById("doctor");
+const dateEl = document.getElementById("date");
+const patientNameEl = document.getElementById("patientName");
+const patientIdEl = document.getElementById("patientId");
+const historyFilterEl = document.getElementById("historyFilter");
+
+fillSelect(hospitalEl, HOSPITALS);
+fillSelect(doctorEl, DOCTORS.map((d) => ({ id: d.id, label: `${d.name} (${d.dept})` })));
+
+const prefs = getPrefs();
+const session = getSession();
+if (prefs.hospitalId && HOSPITALS.some((h) => h.id === prefs.hospitalId)) hospitalEl.value = prefs.hospitalId;
+dateEl.value = prefs.date || today();
+patientIdEl.value = (session && session.user && session.user.role === "patient") ? session.user.userId : (prefs.patientId || "");
+patientNameEl.value = (session && session.user && session.user.role === "patient") ? session.user.name : (prefs.patientName || "");
+if ((session && session.user && session.user.mobileVerified) || prefs.mobileVerified) {
+  document.getElementById("patientVerifiedPill").classList.remove("hidden");
+}
+document.getElementById("verifyMobileBtn").addEventListener("click", () => { window.location.href = "register.html"; });
+window.addEventListener("tc:user-registered", (ev) => {
+  const u = ev.detail && ev.detail.user;
+  if (!u) return;
+  patientIdEl.value = u.userId;
+  patientNameEl.value = u.name;
+  document.getElementById("patientVerifiedPill").classList.remove("hidden");
+  loadHistory();
+});
+
+let currentDoctors = [...DOCTORS];
+let latestQueue = [];
+let latestSlots = [];
+let historyItems = [];
+let selectedSlotTime = "";
+let lastBooked = prefs.lastBooked || null;
+let lastNotifiedWait = null;
+
+function renderHospitalQuickCards() {
+  const grid = document.getElementById("hospitalQuickGrid");
+  grid.innerHTML = HOSPITALS.map((h) => {
+    const active = h.id === hospitalEl.value;
+    return `
+      <button type="button" data-hid="${h.id}" class="choice-pill text-left rounded-2xl p-3 ${active ? "is-active" : ""}">
+        <div class="text-[11px] font-bold uppercase tracking-wider ${active ? "text-[#4F46E5]" : "text-slate-400"}">${h.id} &middot; ${h.city}</div>
+        <div class="text-xs font-bold text-[#0F2A5C] mt-0.5 line-clamp-1">${h.name.split(",")[0]}</div>
+      </button>`;
+  }).join("");
+  grid.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      hospitalEl.value = btn.dataset.hid;
+      hospitalEl.dispatchEvent(new Event("change"));
+    });
+  });
+}
+
+function updateHeroPulse() {
+  const freeCount = latestSlots.filter((s) => s.status === "free").length;
+  document.getElementById("heroFreePill").textContent = `${freeCount} Free`;
+  document.getElementById("heroPulseText").textContent =
+    `${hospitalName(hospitalEl.value).split(",")[0]} · ${latestQueue.length} waiting in queue`;
+}
+
+function updateDoctorMeta() {
+  const doc = currentDoctors.find((d) => d.id === doctorEl.value) || DOCTORS[0];
+  document.getElementById("doctorMeta").textContent = `Department: ${doc.dept || "General Medicine"} · Avg time: ${doc.avgMin || 10} min`;
+}
+
+function showBookingSummary(time) {
+  selectedSlotTime = time;
+  const doc = currentDoctors.find((d) => d.id === doctorEl.value) || DOCTORS[0];
+  const estToken = String(latestQueue.length + 1).padStart(3, "0");
+  const estWait = latestQueue.length * 10;
+
+  document.getElementById("summaryTitle").textContent = `${dateEl.value} at ${time}`;
+  document.getElementById("summaryDetails").textContent =
+    `${hospitalName(hospitalEl.value)} · ${doc.name} (${doc.dept || "General Medicine"})`;
+  document.getElementById("summaryTokenPreview").textContent =
+    `Estimated Token #${estToken} · Estimated Wait: ${estWait} min`;
+  document.getElementById("bookError").classList.add("hidden");
+  document.getElementById("summaryCard").classList.remove("hidden");
+}
+
+function renderTokenCard(booking, popAnimate = false) {
+  const card = document.getElementById("tokenCard");
+  if (!booking || !booking.appointmentId) {
+    card.classList.add("hidden");
+    return;
+  }
+  document.getElementById("tcToken").textContent = `#${booking.token}`;
+  document.getElementById("tcMeta").textContent =
+    `${hospitalName(booking.hospitalId)} · ${booking.doctorId} · ${booking.date} at ${booking.time}`;
+  document.getElementById("tcApptId").textContent = booking.appointmentId;
+  document.getElementById("tcPosition").textContent = booking.position ?? "-";
+  document.getElementById("tcWait").textContent =
+    booking.waitingTimeMinutes !== undefined ? `${booking.waitingTimeMinutes} min` : "-";
+  document.getElementById("tokenQrBox").innerHTML = generateQrSvg(`${booking.appointmentId}:${booking.token}`);
+  document.getElementById("cancelId").value = booking.appointmentId;
+
+  const isMyTurn = Number(booking.position) === 1 || Number(booking.waitingTimeMinutes) === 0;
+  const joinBtn = document.getElementById("joinVideoBtn");
+  const hint = document.getElementById("turnWaitHint");
+  if (isMyTurn) {
+    joinBtn.classList.remove("hidden");
+    hint.textContent = "It is your turn now! Join your video consultation below.";
+    hint.className = "text-xs font-bold text-[#16A34A]";
+  } else {
+    joinBtn.classList.add("hidden");
+    hint.textContent = "Video Consult button appears automatically when it is your turn (Position 1 / Wait 0 min).";
+    hint.className = "text-xs font-medium text-slate-500";
+  }
+
+  card.classList.remove("hidden");
+  if (popAnimate) {
+    card.classList.remove("is-popped");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => card.classList.add("is-popped"));
+    });
+  } else {
+    card.classList.add("is-popped");
+  }
+}
+
+function handleQueueUpdate(q) {
+  latestQueue = Array.isArray(q) ? q : [];
+  document.getElementById("queueError").classList.add("hidden");
+  const myTok = lastBooked ? String(lastBooked.token) : "";
+  renderQueue(latestQueue, document.getElementById("queue"), myTok);
+  updateHeroPulse();
+
+  if (lastBooked && lastBooked.hospitalId === hospitalEl.value && lastBooked.doctorId === doctorEl.value && lastBooked.date === dateEl.value) {
+    const mine = latestQueue.find((item) => String(item.token) === String(lastBooked.token));
+    if (mine) {
+      lastBooked.position = mine.position;
+      lastBooked.waitingTimeMinutes = mine.waitingTimeMinutes;
+      savePrefs({ lastBooked });
+      renderTokenCard(lastBooked, false);
+      if (mine.waitingTimeMinutes === 10 && lastNotifiedWait !== 10) {
+        lastNotifiedWait = 10;
+        showTurnAlert(`Your turn in 10 minutes (Token ${mine.token})`);
+      } else if (mine.waitingTimeMinutes === 0 && lastNotifiedWait !== 0) {
+        lastNotifiedWait = 0;
+        showTurnAlert(`Your turn is now! Token ${mine.token} — Video Consult unlocked.`);
+      }
+    }
+  }
+}
+
+async function loadSlots() {
+  const slotsEl = document.getElementById("slots");
+  const statusEl = document.getElementById("slotsStatus");
+  statusEl.classList.add("hidden");
+  slotsEl.innerHTML = `<div class="py-6 text-center text-sm text-slate-500"><span class="spinner mr-2"></span>Loading available slots...</div>`;
+  try {
+    const data = await api(`/slots?hospitalId=${hospitalEl.value}&doctorId=${doctorEl.value}&date=${dateEl.value}`);
+    latestSlots = data.slots || [];
+    renderSlotGrid(latestSlots, slotsEl, selectedSlotTime, showBookingSummary);
+    updateHeroPulse();
+
+    const freeOpts = latestSlots.filter((s) => s.status === "free").map((s) => `<option value="${s.SK}">`).join("");
+    document.getElementById("freeTimeOptions").innerHTML = freeOpts;
+  } catch (e) {
+    slotsEl.innerHTML = "";
+    statusEl.textContent = `Could not load slots: ${e.message}`;
+    statusEl.className = "mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]";
+    statusEl.classList.remove("hidden");
+  }
+}
+
+function loadQueueNow() {
+  const errEl = document.getElementById("queueError");
+  errEl.classList.add("hidden");
+  startQueuePolling(hospitalEl.value, doctorEl.value, dateEl.value, handleQueueUpdate, (e) => {
+    errEl.textContent = `Queue error: ${e.message}`;
+    errEl.classList.remove("hidden");
+  });
+  connectWS(hospitalEl.value, doctorEl.value, dateEl.value, handleQueueUpdate);
+}
+
+function renderHistoryList() {
+  const el = document.getElementById("historyList");
+  const filterVal = historyFilterEl.value;
+  const filtered = filterVal === "all" ? historyItems : historyItems.filter((a) => a.status === filterVal);
+  if (!filtered.length) {
+    el.innerHTML = `<div class="py-6 text-center text-sm text-slate-500 glass-subcard rounded-xl">No appointments match this filter.</div>`;
+    return;
+  }
+  el.innerHTML = filtered.map((a) => {
+    const badgeCls = a.status === "cancelled" || a.status === "no-show"
+      ? "bg-red-100 text-[#DC2626]"
+      : a.status === "completed"
+        ? "bg-emerald-100 text-[#16A34A]"
+        : "bg-indigo-100 text-[#4F46E5]";
+    return `
+      <div class="glass-subcard rounded-xl p-3.5 mb-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-[#0F2A5C]">${a.date} at ${a.time} &middot; Token ${a.token || "-"}</div>
+          <div class="text-xs text-slate-500 mt-0.5">${hospitalName(a.hospitalId)} &middot; ${a.doctorId} &middot; ID: ${a.appointmentId}</div>
+          ${a.reportNote ? `<div class="text-xs text-slate-700 mt-1">Note: ${a.reportNote}</div>` : ""}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeCls}">${a.status}</span>
+          ${a.status === "booked" ? `<button type="button" data-select-id="${a.appointmentId}" class="select-appt-btn border border-slate-300 bg-white text-[#0F2A5C] rounded-lg px-2.5 py-1 text-xs font-semibold">Manage</button>` : ""}
+          ${a.reportKey ? `<button type="button" data-report-id="${a.appointmentId}" class="view-report-btn bg-[#4F46E5] text-white rounded-lg px-3 py-1 text-xs font-semibold">Report (${a.reportName || "file"})</button>` : `<span class="text-xs text-slate-400">No report</span>`}
+        </div>
+      </div>`;
+  }).join("");
+
+  el.querySelectorAll(".select-appt-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("cancelId").value = btn.dataset.selectId;
+      document.getElementById("live-queue").scrollIntoView({ behavior: "smooth" });
+      showToast("Appointment ID loaded into Cancel / Reschedule bar.", "info");
+    });
+  });
+
+  el.querySelectorAll(".view-report-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        const rep = await api(`/appointments/${btn.dataset.reportId}/report`);
+        window.open(rep.downloadUrl, "_blank", "noopener");
+      } catch (e) {
+        showToast(e.message, "error");
+      }
+    });
+  });
+}
+
+async function loadHistory() {
+  const pid = (patientIdEl.value || prefs.patientId || "").trim();
+  const el = document.getElementById("historyList");
+  if (!pid) {
+    el.innerHTML = `<div class="py-6 text-center text-sm text-slate-500 glass-subcard rounded-xl">Enter a Patient ID to view appointment history.</div>`;
+    return;
+  }
+  el.innerHTML = `<div class="py-5 text-center text-sm text-slate-500"><span class="spinner mr-2"></span>Loading appointment history...</div>`;
+  try {
+    const data = await api(`/appointments?patientId=${encodeURIComponent(pid)}`);
+    historyItems = data.appointments || [];
+    renderHistoryList();
+  } catch (e) {
+    el.innerHTML = `<div class="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]">${e.message}</div>`;
+  }
+}
+
+document.getElementById("confirmBookBtn").addEventListener("click", async () => {
+  if (!selectedSlotTime) return;
+  const btn = document.getElementById("confirmBookBtn");
+  const errEl = document.getElementById("bookError");
+  errEl.classList.add("hidden");
+
+  const pname = patientNameEl.value.trim();
+  const pid = patientIdEl.value.trim();
+  if (!pid) {
+    errEl.innerHTML = `Please <a href="register.html" class="underline text-[#4F46E5]">register with your 10-digit mobile</a> or <a href="signin.html" class="underline text-[#4F46E5]">sign in</a> to get a Registration ID before booking.`;
+    errEl.classList.remove("hidden");
+    return;
+  }
+  if (!pname) {
+    errEl.textContent = "Please enter the patient's full name before booking.";
+    errEl.classList.remove("hidden");
+    patientNameEl.focus();
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner mr-2"></span>Booking...`;
+
+  savePrefs({ hospitalId: hospitalEl.value, doctorId: doctorEl.value, date: dateEl.value, patientId: pid, patientName: pname });
+
+  try {
+    const data = await api("/appointments", {
+      method: "POST",
+      body: JSON.stringify({
+        hospitalId: hospitalEl.value,
+        doctorId: doctorEl.value,
+        date: dateEl.value,
+        time: selectedSlotTime,
+        patientId: pid,
+        patientName: pname,
+      }),
+    });
+    lastBooked = {
+      appointmentId: data.appointmentId,
+      token: data.token,
+      position: data.position,
+      waitingTimeMinutes: data.waitingTimeMinutes,
+      hospitalId: hospitalEl.value,
+      doctorId: doctorEl.value,
+      date: dateEl.value,
+      time: selectedSlotTime,
+    };
+    lastNotifiedWait = null;
+    savePrefs({ lastBooked });
+    selectedSlotTime = "";
+    document.getElementById("summaryCard").classList.add("hidden");
+    document.getElementById("videoLinkBox").classList.add("hidden");
+    renderTokenCard(lastBooked, true);
+    showToast(`Token #${data.token} confirmed!`, "success");
+    if (data.waitingTimeMinutes === 10) {
+      lastNotifiedWait = 10;
+      showTurnAlert(`Your turn in 10 minutes (Token ${data.token})`);
+    }
+    loadSlots();
+    loadQueueNow();
+    loadHistory();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove("hidden");
+    showToast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Book Appointment";
+  }
+});
+
+document.getElementById("joinVideoBtn").addEventListener("click", async () => {
+  if (!lastBooked) return;
+  const box = document.getElementById("videoLinkBox");
+  try {
+    const data = await api("/video/join", {
+      method: "POST",
+      body: JSON.stringify({ appointmentId: lastBooked.appointmentId }),
+    });
+    const roomUrl = `consult.html?appointmentId=${encodeURIComponent(lastBooked.appointmentId)}&meetingId=${encodeURIComponent(data.meetingId)}&role=patient`;
+    box.innerHTML = `<strong>Consultation Room Ready (${data.meetingId}):</strong> <a href="${roomUrl}" class="underline text-[#4F46E5] font-semibold ml-1">Enter Video Consultation Room &rarr;</a>`;
+    box.classList.remove("hidden");
+  } catch (e) {
+    box.textContent = e.message;
+    box.classList.remove("hidden");
+  }
+});
+
+document.getElementById("cancelBtn").addEventListener("click", async () => {
+  const id = (document.getElementById("cancelId").value || (lastBooked && lastBooked.appointmentId) || "").trim();
+  const resEl = document.getElementById("actionResult");
+  if (!id) {
+    resEl.textContent = "Enter an Appointment ID to cancel.";
+    resEl.className = "mt-3 text-sm font-semibold text-[#DC2626]";
+    return;
+  }
+  try {
+    await api(`/appointments/${id}/cancel`, { method: "PUT", body: "{}" });
+    resEl.textContent = "Appointment cancelled successfully. Slot freed at once.";
+    resEl.className = "mt-3 text-sm font-semibold text-[#16A34A]";
+    showToast("Booking cancelled & slot freed!", "success");
+    if (lastBooked && lastBooked.appointmentId === id) {
+      lastBooked = null;
+      savePrefs({ lastBooked: null });
+      renderTokenCard(null, false);
+    }
+    loadSlots();
+    loadQueueNow();
+    loadHistory();
+  } catch (e) {
+    resEl.textContent = e.message;
+    resEl.className = "mt-3 text-sm font-semibold text-[#DC2626]";
+    showToast(e.message, "error");
+  }
+});
+
+document.getElementById("rescheduleBtn").addEventListener("click", async () => {
+  const id = (document.getElementById("cancelId").value || (lastBooked && lastBooked.appointmentId) || "").trim();
+  const newTime = document.getElementById("newTime").value.trim();
+  const resEl = document.getElementById("actionResult");
+  if (!id || !newTime) {
+    resEl.textContent = "Enter both Appointment ID and a new slot time (e.g. 12:00).";
+    resEl.className = "mt-3 text-sm font-semibold text-[#DC2626]";
+    return;
+  }
+  try {
+    const data = await api(`/appointments/${id}/reschedule`, {
+      method: "PUT",
+      body: JSON.stringify({ date: dateEl.value, time: newTime }),
+    });
+    if (lastBooked && lastBooked.appointmentId === id) {
+      lastBooked.date = data.date;
+      lastBooked.time = data.time;
+      savePrefs({ lastBooked });
+      renderTokenCard(lastBooked, true);
+    }
+    const tokLabel = lastBooked && lastBooked.appointmentId === id ? ` (Token #${lastBooked.token})` : "";
+    resEl.textContent = `Rescheduled to ${data.date} at ${data.time}${tokLabel}.`;
+    resEl.className = "mt-3 text-sm font-semibold text-[#16A34A]";
+    showToast(`Rescheduled to ${data.time}`, "success");
+    loadSlots();
+    loadQueueNow();
+    loadHistory();
+  } catch (e) {
+    resEl.textContent = e.message;
+    resEl.className = "mt-3 text-sm font-semibold text-[#DC2626]";
+    showToast(e.message, "error");
+  }
+});
+
+hospitalEl.addEventListener("change", async () => {
+  selectedSlotTime = "";
+  document.getElementById("summaryCard").classList.add("hidden");
+  savePrefs({ hospitalId: hospitalEl.value });
+  renderHospitalQuickCards();
+  currentDoctors = await loadDoctorsForHospital(hospitalEl.value, doctorEl);
+  savePrefs({ doctorId: doctorEl.value });
+  updateDoctorMeta();
+  loadSlots();
+  loadQueueNow();
+});
+
+doctorEl.addEventListener("change", () => {
+  selectedSlotTime = "";
+  document.getElementById("summaryCard").classList.add("hidden");
+  savePrefs({ doctorId: doctorEl.value });
+  updateDoctorMeta();
+  loadSlots();
+  loadQueueNow();
+});
+
+dateEl.addEventListener("change", () => {
+  selectedSlotTime = "";
+  document.getElementById("summaryCard").classList.add("hidden");
+  savePrefs({ date: dateEl.value });
+  loadSlots();
+  loadQueueNow();
+});
+
+patientIdEl.addEventListener("change", () => {
+  savePrefs({ patientId: patientIdEl.value.trim() });
+  loadHistory();
+});
+
+patientNameEl.addEventListener("change", () => {
+  savePrefs({ patientName: patientNameEl.value.trim() });
+});
+
+historyFilterEl.addEventListener("change", renderHistoryList);
+document.getElementById("loadSlots").addEventListener("click", () => { loadSlots(); loadQueueNow(); });
+document.getElementById("loadHistoryBtn").addEventListener("click", loadHistory);
+
+renderHospitalQuickCards();
+loadDoctorsForHospital(hospitalEl.value, doctorEl).then((docs) => {
+  currentDoctors = docs;
+  if (prefs.doctorId && docs.some((d) => d.id === prefs.doctorId)) {
+    doctorEl.value = prefs.doctorId;
+  }
+  updateDoctorMeta();
+  if (lastBooked) renderTokenCard(lastBooked, false);
+  loadSlots();
+  loadQueueNow();
+  loadHistory();
+});
+</script>
+</body>
+</html>

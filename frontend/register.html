@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register (Mobile OTP) | Team Cloud Care</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+<header class="sticky top-0 z-40 glass-nav">
+  <nav id="appNavbar"></nav>
+</header>
+
+<main class="flex-1 max-w-2xl w-full mx-auto px-4 py-8 space-y-6">
+  <section class="glass-card rounded-3xl p-6 md:p-8 card-animate card-delay-1">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#0E9A9A]/12 text-[#0E9A9A]">
+          New Account Registration
+        </span>
+        <h1 class="text-2xl md:text-3xl font-extrabold text-[#0F2A5C] mt-1.5">Register &amp; Verify Mobile</h1>
+        <p class="text-xs sm:text-sm text-slate-500">Enter a valid 10-digit mobile number to generate your official Registration ID.</p>
+      </div>
+      <div class="text-xs space-x-2">
+        <a href="signin.html" class="font-semibold text-[#4F46E5] underline">Patient Sign In</a>
+        <span class="text-slate-300">|</span>
+        <a href="login.html" class="font-semibold text-[#0F2A5C] underline">Staff Login</a>
+      </div>
+    </div>
+
+    <!-- Role Selector -->
+    <div class="mt-5">
+      <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Select Account Type</div>
+      <div class="grid grid-cols-3 gap-2 text-xs sm:text-sm">
+        <button type="button" data-rrole="patient" class="reg-role-btn border rounded-xl py-2.5 font-semibold bg-[#4F46E5] text-white shadow-sm">Patient</button>
+        <button type="button" data-rrole="doctor" class="reg-role-btn border rounded-xl py-2.5 font-medium bg-white text-slate-700">Doctor</button>
+        <button type="button" data-rrole="hospital" class="reg-role-btn border rounded-xl py-2.5 font-medium bg-white text-slate-700">Hospital</button>
+      </div>
+    </div>
+
+    <!-- Step 1: 10-Digit Mobile Verification -->
+    <div class="mt-5 glass-subcard rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase text-[#0F2A5C]">Step 1 &middot; 10-Digit Mobile Verification</span>
+        <span id="mobileVerifiedBadge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-[#16A34A]">&#10003; Verified</span>
+      </div>
+      <div>
+        <div class="flex items-center justify-between text-xs mb-1">
+          <label for="regMobile" class="font-semibold text-slate-600">Mobile Number (10 digits only)</label>
+          <span id="digitCounter" class="font-bold text-slate-500">0 / 10 digits</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="flex items-center flex-1 border border-slate-300 rounded-xl bg-white/90 overflow-hidden">
+            <span class="px-3 py-2.5 text-sm font-bold text-slate-500 bg-slate-50 border-r border-slate-200">+91</span>
+            <input id="regMobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" class="flex-1 p-2.5 text-sm bg-transparent focus:outline-none tracking-wider" placeholder="10-digit mobile number">
+          </div>
+          <button id="sendOtpBtn" type="button" class="w-full sm:w-auto bg-[#0E9A9A] text-white rounded-xl px-5 py-2.5 text-sm font-semibold">Send OTP</button>
+        </div>
+      </div>
+
+      <div id="otpDeliveredHint" class="hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-[#0F2A5C]"></div>
+
+      <div id="otpVerifyRow" class="hidden flex flex-col sm:flex-row gap-2">
+        <input id="regOtp" type="text" inputmode="numeric" maxlength="6" class="glass-input flex-1 border border-slate-300 rounded-xl p-2.5 text-sm tracking-widest" placeholder="Enter 6-digit OTP">
+        <button id="verifyOtpBtn" type="button" class="w-full sm:w-auto bg-[#16A34A] text-white rounded-xl px-5 py-2.5 text-sm font-semibold">Verify OTP</button>
+      </div>
+      <p id="otpStatusMsg" class="text-xs font-medium min-h-[16px]"></p>
+    </div>
+
+    <!-- Step 2: Profile & Generate Registration ID -->
+    <form id="registerForm" class="mt-5 space-y-3 opacity-60 pointer-events-none">
+      <div class="text-xs font-bold uppercase text-[#0F2A5C]">Step 2 &middot; Profile &amp; Generate Registration ID</div>
+      <div>
+        <label for="regName" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+        <input id="regName" type="text" required class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Enter full name">
+      </div>
+      <div id="regHospitalWrap" class="hidden">
+        <label for="regHospitalId" class="block text-xs font-semibold text-slate-600 mb-1">Hospital</label>
+        <select id="regHospitalId" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm"></select>
+      </div>
+      <div id="regDeptWrap" class="hidden">
+        <label for="regDoctorDept" class="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+        <input id="regDoctorDept" type="text" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="e.g. General Medicine, Cardiology">
+      </div>
+      <div>
+        <label for="regPassword" class="block text-xs font-semibold text-slate-600 mb-1">Password (min 4 characters)</label>
+        <div class="flex gap-2">
+          <input id="regPassword" type="password" required minlength="4" class="glass-input flex-1 border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Create password">
+          <button id="toggleRegPwdBtn" type="button" class="border border-slate-300 rounded-xl px-3.5 text-xs font-semibold text-slate-600 bg-white">Show</button>
+        </div>
+      </div>
+      <button id="regSubmitBtn" type="submit" class="w-full bg-[#4F46E5] text-white rounded-xl py-3 text-sm font-semibold shadow-sm">
+        Generate Registration ID
+      </button>
+      <p id="regMsg" class="text-xs font-medium min-h-[16px]"></p>
+    </form>
+
+    <!-- Step 3: Registration ID Issued -->
+    <div id="regSuccessCard" class="hidden mt-5 p-6 rounded-2xl bg-emerald-50 border border-emerald-300 text-center space-y-3">
+      <div class="text-xs font-bold uppercase text-[#16A34A]">Mobile Verified &middot; Registration Successful</div>
+      <div class="text-xs text-slate-600">Your Official Registration ID</div>
+      <div id="generatedRegId" class="text-3xl font-extrabold text-[#0F2A5C] tracking-wide select-all">TCC-0000-000000</div>
+      <div class="flex flex-col sm:flex-row gap-2 pt-2">
+        <button id="regContinueBtn" type="button" class="flex-1 bg-[#16A34A] text-white rounded-xl py-2.5 text-sm font-semibold">Continue to Workspace &rarr;</button>
+        <button id="regResetBtn" type="button" class="border border-emerald-400 text-[#0F2A5C] bg-white rounded-xl px-4 py-2.5 text-sm font-semibold">Register Another</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="appFooter" class="glass-nav border-t border-slate-200/70 mt-10"></footer>
+
+<script>
+buildNavbar("register");
+buildFooter();
+initCardAnimations();
+fillSelect(document.getElementById("regHospitalId"), HOSPITALS);
+
+let role = "patient";
+let verificationToken = "";
+let registeredRole = "patient";
+
+function syncRoleUI() {
+  document.getElementById("regHospitalWrap").classList.toggle("hidden", role === "patient");
+  document.getElementById("regDeptWrap").classList.toggle("hidden", role !== "doctor");
+  document.getElementById("regName").placeholder =
+    role === "doctor" ? "Doctor Full Name (e.g. Dr. Kavya)" : role === "hospital" ? "Hospital Name" : "Patient Full Name";
+}
+
+document.querySelectorAll(".reg-role-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    role = btn.dataset.rrole;
+    document.querySelectorAll(".reg-role-btn").forEach((b) => {
+      b.className = "reg-role-btn border rounded-xl py-2.5 font-medium bg-white text-slate-700";
+    });
+    btn.className = "reg-role-btn border rounded-xl py-2.5 font-semibold bg-[#4F46E5] text-white shadow-sm";
+    syncRoleUI();
+  });
+});
+
+const mobileInput = document.getElementById("regMobile");
+const digitCounter = document.getElementById("digitCounter");
+mobileInput.addEventListener("input", () => {
+  const digits = mobileInput.value.replace(/\D/g, "").slice(0, 10);
+  mobileInput.value = digits;
+  digitCounter.textContent = `${digits.length} / 10 digits`;
+  digitCounter.className = digits.length === 10 ? "font-bold text-[#16A34A]" : "font-bold text-slate-500";
+});
+
+const otpInput = document.getElementById("regOtp");
+otpInput.addEventListener("input", () => {
+  otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+});
+
+document.getElementById("toggleRegPwdBtn").addEventListener("click", (e) => {
+  const inp = document.getElementById("regPassword");
+  inp.type = inp.type === "password" ? "text" : "password";
+  e.target.textContent = inp.type === "password" ? "Show" : "Hide";
+});
+
+document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+  const digits = mobileInput.value.replace(/\D/g, "");
+  const msg = document.getElementById("otpStatusMsg");
+  const hint = document.getElementById("otpDeliveredHint");
+  if (digits.length !== 10) {
+    msg.textContent = "Mobile number must be exactly 10 digits.";
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+    mobileInput.focus();
+    return;
+  }
+  const btn = document.getElementById("sendOtpBtn");
+  btn.disabled = true;
+  msg.textContent = "Sending OTP...";
+  msg.className = "text-xs font-medium text-slate-600";
+  try {
+    const res = await api("/auth/send-otp", {
+      method: "POST",
+      body: JSON.stringify({ mobile: digits }),
+    });
+    document.getElementById("otpVerifyRow").classList.remove("hidden");
+    hint.innerHTML = `OTP for <strong>${res.mobile}</strong>: <strong class="tracking-widest text-[#4F46E5] select-all">${res.verificationCode}</strong>`;
+    hint.classList.remove("hidden");
+    msg.textContent = "Enter the 6-digit OTP above to verify.";
+    msg.className = "text-xs font-medium text-[#0E9A9A]";
+    showToast(`OTP sent: ${res.verificationCode}`, "info");
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+  const digits = mobileInput.value.replace(/\D/g, "");
+  const otp = otpInput.value.trim();
+  const msg = document.getElementById("otpStatusMsg");
+  if (digits.length !== 10 || otp.length !== 6) {
+    msg.textContent = "Enter 10-digit mobile number and 6-digit OTP.";
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+    return;
+  }
+  msg.textContent = "Verifying OTP...";
+  try {
+    const res = await api("/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ mobile: digits, otp }),
+    });
+    verificationToken = res.verificationToken;
+    document.getElementById("mobileVerifiedBadge").classList.remove("hidden");
+    mobileInput.disabled = true;
+    otpInput.disabled = true;
+    document.getElementById("sendOtpBtn").disabled = true;
+    document.getElementById("verifyOtpBtn").disabled = true;
+    document.getElementById("registerForm").classList.remove("opacity-60", "pointer-events-none");
+    msg.textContent = `Mobile ${res.mobile} verified! Complete Step 2 below.`;
+    msg.className = "text-xs font-semibold text-[#16A34A]";
+    showToast("Mobile verified!", "success");
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+  }
+});
+
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("regMsg");
+  if (!verificationToken) {
+    msg.textContent = "Please verify your 10-digit mobile number first.";
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+    return;
+  }
+  msg.textContent = "Generating Registration ID...";
+  try {
+    const payload = {
+      role,
+      verificationToken,
+      name: document.getElementById("regName").value.trim(),
+      password: document.getElementById("regPassword").value,
+    };
+    if (role === "doctor" || role === "hospital") payload.hospitalId = document.getElementById("regHospitalId").value;
+    if (role === "doctor") payload.dept = document.getElementById("regDoctorDept").value.trim() || "General Medicine";
+
+    const res = await api("/auth/register", { method: "POST", body: JSON.stringify(payload) });
+    setSession(res);
+    registeredRole = res.user.role;
+    if (res.user.role === "patient") {
+      savePrefs({ patientId: res.registrationId, patientName: res.user.name, mobileVerified: true });
+    } else if (res.user.role === "doctor") {
+      savePrefs({ docHospitalId: res.user.hospitalId, docDoctorId: res.user.doctorId });
+    } else if (res.user.role === "hospital") {
+      savePrefs({ adminHospitalId: res.user.hospitalId });
+    }
+    document.getElementById("generatedRegId").textContent = res.registrationId;
+    document.getElementById("regSuccessCard").classList.remove("hidden");
+    document.getElementById("registerForm").classList.add("hidden");
+    showToast(`Registration ID issued: ${res.registrationId}`, "success");
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = "text-xs font-semibold text-[#DC2626]";
+  }
+});
+
+document.getElementById("regContinueBtn").addEventListener("click", () => {
+  if (registeredRole === "doctor") window.location.href = "doctor.html";
+  else if (registeredRole === "hospital") window.location.href = "admin.html";
+  else window.location.href = "index.html";
+});
+
+document.getElementById("regResetBtn").addEventListener("click", () => {
+  window.location.reload();
+});
+</script>
+</body>
+</html>

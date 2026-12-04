@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel | Team Cloud Care</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+<header class="sticky top-0 z-40 glass-nav">
+  <nav id="appNavbar"></nav>
+</header>
+
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-8 space-y-6">
+
+  <section class="glass-card rounded-3xl p-5 md:p-6 card-animate card-delay-1">
+    <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#4F46E5]/10 text-[#4F46E5]">
+      Multi-Hospital Administration &middot; Keyed by hospitalId
+    </span>
+    <h1 class="text-2xl md:text-3xl font-extrabold text-[#0F2A5C] mt-1.5">Hospital &amp; Slot Admin Panel</h1>
+    <p class="text-sm text-slate-500">Manage Karnataka hospitals, doctors, slots, utilisation &amp; no-shows in real time.</p>
+  </section>
+
+  <!-- Hospital + Date Filter + Utilisation KPIs -->
+  <section class="glass-card rounded-3xl p-5 md:p-6 card-animate card-delay-1">
+    <h2 class="text-lg font-extrabold text-[#0F2A5C]">1. Hospital Utilisation &amp; No-Show Overview</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+      <div>
+        <label for="adminHospital" class="block text-xs font-bold uppercase text-slate-500 mb-1">Hospital (hospitalId)</label>
+        <select id="adminHospital" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm"></select>
+      </div>
+      <div>
+        <label for="adminDate" class="block text-xs font-bold uppercase text-slate-500 mb-1">Date</label>
+        <input id="adminDate" type="date" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm">
+      </div>
+      <div class="flex items-end">
+        <button id="refreshStatsBtn" type="button" class="w-full bg-[#4F46E5] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+          Refresh Stats
+        </button>
+      </div>
+    </div>
+    <div id="statsCards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-5 text-center">
+      <div class="col-span-full py-4 text-sm text-slate-500"><span class="spinner mr-2"></span>Loading utilisation stats...</div>
+    </div>
+    <div id="doctorBreakdown" class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm"></div>
+  </section>
+
+  <!-- Manage Doctors & Departments -->
+  <section class="glass-card rounded-3xl p-5 md:p-6 card-animate card-delay-2">
+    <h2 class="text-lg font-extrabold text-[#0F2A5C]">2. Hospitals &amp; Doctors Directory</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+      <input id="newDocName" class="glass-input border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Doctor name, e.g. Dr. Kavya">
+      <input id="newDocDept" class="glass-input border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="Department, e.g. Dermatology">
+      <button id="addDocBtn" type="button" class="w-full bg-[#0E9A9A] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+        Add Doctor to Hospital
+      </button>
+    </div>
+    <p id="docResult" class="mt-2 text-sm font-medium"></p>
+    <div id="docList" class="mt-3 flex flex-wrap gap-2 text-sm"></div>
+  </section>
+
+  <!-- Create / Block Slots -->
+  <section class="glass-card rounded-3xl p-5 md:p-6 card-animate card-delay-3">
+    <h2 class="text-lg font-extrabold text-[#0F2A5C]">3. Create &amp; Block Slots</h2>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3 items-end">
+      <div>
+        <label for="slotDoctor" class="block text-xs font-bold uppercase text-slate-500 mb-1">Doctor</label>
+        <select id="slotDoctor" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm"></select>
+      </div>
+      <div>
+        <label for="customSlotTime" class="block text-xs font-bold uppercase text-slate-500 mb-1">Create Single Slot (HH:MM)</label>
+        <input id="customSlotTime" type="text" class="glass-input w-full border border-slate-300 rounded-xl p-2.5 text-sm" placeholder="e.g. 19:00">
+      </div>
+      <button id="createSingleSlotBtn" type="button" class="w-full bg-[#16A34A] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+        Create Slot
+      </button>
+      <button id="createSlotsBtn" type="button" class="w-full bg-[#4F46E5] text-white font-semibold rounded-xl px-4 py-2.5 text-sm shadow-sm">
+        Create All Standard Slots
+      </button>
+    </div>
+    <p class="text-xs text-slate-500 mt-2">Click any green <strong>free</strong> slot below to block it, or any red <strong>blocked</strong> slot to unblock it.</p>
+    <p id="slotActionResult" class="mt-2 text-sm font-semibold"></p>
+    <div id="adminSlots" class="mt-3 flex flex-wrap gap-2">
+      <div class="py-4 text-sm text-slate-500"><span class="spinner mr-2"></span>Loading slots...</div>
+    </div>
+  </section>
+
+</main>
+
+<footer id="appFooter" class="glass-nav border-t border-slate-200/70 mt-10"></footer>
+
+<script>
+buildNavbar("admin");
+buildFooter();
+initCardAnimations();
+
+const hospitalEl = document.getElementById("adminHospital");
+const dateEl = document.getElementById("adminDate");
+const slotDocEl = document.getElementById("slotDoctor");
+
+fillSelect(hospitalEl, HOSPITALS);
+const prefs = getPrefs();
+const session = getSession();
+if (session && session.user && session.user.role === "hospital" && session.user.hospitalId) {
+  hospitalEl.value = session.user.hospitalId;
+  hospitalEl.disabled = true;
+  hospitalEl.classList.add("bg-slate-100");
+} else if (prefs.adminHospitalId && HOSPITALS.some((h) => h.id === prefs.adminHospitalId)) {
+  hospitalEl.value = prefs.adminHospitalId;
+}
+dateEl.value = prefs.adminDate || today();
+
+async function refreshAll() {
+  await loadDoctorsForHospital(hospitalEl.value, slotDocEl);
+  await Promise.all([loadStats(), loadDoctorsList(), loadAdminSlots()]);
+}
+
+async function loadStats() {
+  const cardsEl = document.getElementById("statsCards");
+  const tableEl = document.getElementById("doctorBreakdown");
+  cardsEl.innerHTML = `<div class="col-span-full py-4 text-sm text-slate-500"><span class="spinner mr-2"></span>Loading utilisation stats...</div>`;
+  try {
+    const data = await api(`/admin/stats?hospitalId=${hospitalEl.value}&date=${dateEl.value}`);
+    const s = data.summary || {};
+    const cards = [
+      { label: "Total Slots", val: s.totalSlots ?? 0, color: "text-[#0F2A5C]" },
+      { label: "Free", val: s.freeSlots ?? 0, color: "text-[#16A34A]" },
+      { label: "Booked", val: s.bookedSlots ?? 0, color: "text-[#DC2626]" },
+      { label: "Blocked", val: s.blockedSlots ?? 0, color: "text-[#D97706]" },
+      { label: "Utilisation", val: `${s.utilisationPercent ?? 0}%`, color: "text-[#4F46E5]" },
+      { label: "No-Show Count", val: s.noShow ?? 0, color: "text-[#DC2626]" },
+    ];
+    cardsEl.innerHTML = cards.map((c) => `
+      <div class="glass-subcard rounded-2xl p-3.5">
+        <div class="text-xs font-medium text-slate-500">${c.label}</div>
+        <div class="text-2xl font-extrabold ${c.color} mt-1">${c.val}</div>
+      </div>`).join("");
+
+    const docs = data.doctors || [];
+    tableEl.innerHTML = docs.length
+      ? docs.map((d) => `
+          <div class="glass-subcard rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[#0F2A5C]">${cleanDoctorName(d.name)} (${d.dept || "General"})</span>
+              <span class="text-xs font-bold text-[#4F46E5]">${d.utilisationPercent}% used</span>
+            </div>
+            <div class="fluid-bar-track">
+              <div class="fluid-bar-fill" style="width: ${d.utilisationPercent}%"></div>
+            </div>
+            <div class="text-xs text-slate-600">
+              Slots: ${d.totalSlots} (Free ${d.freeSlots}, Booked ${d.bookedSlots}, Blocked ${d.blockedSlots}) &middot; Waiting ${d.waiting} &middot; Done ${d.completed} &middot; No-Show ${d.noShow}
+            </div>
+          </div>`).join("")
+      : `<div class="text-slate-500 py-2">No doctor metrics available.</div>`;
+  } catch (e) {
+    cardsEl.innerHTML = `<div class="col-span-full p-3 rounded-xl bg-red-50 text-sm text-[#DC2626]">${e.message}</div>`;
+  }
+}
+
+async function loadDoctorsList() {
+  const el = document.getElementById("docList");
+  try {
+    const data = await api(`/admin/doctors?hospitalId=${hospitalEl.value}`);
+    const docs = data.doctors || [];
+    el.innerHTML = docs.length
+      ? docs.map((d) => `<span class="glass-subcard rounded-xl px-3.5 py-2 text-[#0F2A5C] font-semibold">${cleanDoctorName(d.name)} &middot; <span class="text-[#0E9A9A]">${d.dept || "General"}</span></span>`).join("")
+      : `<span class="text-slate-500">No doctors registered.</span>`;
+  } catch (e) {
+    el.innerHTML = `<span class="text-[#DC2626]">${e.message}</span>`;
+  }
+}
+
+async function loadAdminSlots() {
+  const el = document.getElementById("adminSlots");
+  el.innerHTML = `<div class="py-4 text-sm text-slate-500"><span class="spinner mr-2"></span>Loading slots...</div>`;
+  try {
+    const data = await api(`/slots?hospitalId=${hospitalEl.value}&doctorId=${slotDocEl.value}&date=${dateEl.value}`);
+    const slots = data.slots || [];
+    if (!slots.length) {
+      el.innerHTML = `<div class="p-4 rounded-xl glass-subcard text-sm text-slate-500 w-full text-center">No slots yet for this date. Click Create All Standard Slots.</div>`;
+      return;
+    }
+    el.innerHTML = slots.map((s) => {
+      let cls = "bg-emerald-50 text-[#16A34A] border-[#16A34A]";
+      if (s.status === "booked") cls = "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed";
+      if (s.status === "blocked") cls = "bg-red-50 text-[#DC2626] border-[#DC2626]";
+      return `<button type="button" data-time="${s.SK}" data-status="${s.status}" class="border rounded-xl px-3 py-1.5 text-xs font-semibold ${cls}">${s.SK} (${s.status})</button>`;
+    }).join("");
+
+    el.querySelectorAll("button").forEach((btn) => {
+      if (btn.dataset.status === "booked") return;
+      btn.addEventListener("click", async () => {
+        const shouldBlock = btn.dataset.status === "free";
+        try {
+          await api("/admin/slots/block", {
+            method: "PUT",
+            body: JSON.stringify({
+              hospitalId: hospitalEl.value,
+              doctorId: slotDocEl.value,
+              date: dateEl.value,
+              time: btn.dataset.time,
+              block: shouldBlock,
+            }),
+          });
+          const resEl = document.getElementById("slotActionResult");
+          resEl.textContent = `Slot ${btn.dataset.time} marked ${shouldBlock ? "blocked" : "free"}.`;
+          resEl.className = "mt-2 text-sm font-semibold text-[#16A34A]";
+          showToast(`Slot ${btn.dataset.time} ${shouldBlock ? "blocked" : "unblocked"}`, "success");
+          loadAdminSlots();
+          loadStats();
+        } catch (e) {
+          const resEl = document.getElementById("slotActionResult");
+          resEl.textContent = e.message;
+          resEl.className = "mt-2 text-sm font-semibold text-[#DC2626]";
+        }
+      });
+    });
+  } catch (e) {
+    el.innerHTML = `<div class="p-3 rounded-xl bg-red-50 text-sm text-[#DC2626] w-full">${e.message}</div>`;
+  }
+}
+
+hospitalEl.addEventListener("change", () => {
+  savePrefs({ adminHospitalId: hospitalEl.value });
+  refreshAll();
+});
+dateEl.addEventListener("change", () => {
+  savePrefs({ adminDate: dateEl.value });
+  refreshAll();
+});
+slotDocEl.addEventListener("change", loadAdminSlots);
+document.getElementById("refreshStatsBtn").addEventListener("click", refreshAll);
+
+document.getElementById("addDocBtn").addEventListener("click", async () => {
+  const name = document.getElementById("newDocName").value.trim();
+  const dept = document.getElementById("newDocDept").value.trim() || "General Medicine";
+  const resEl = document.getElementById("docResult");
+  if (!name) {
+    resEl.textContent = "Enter a doctor name first.";
+    resEl.className = "mt-2 text-sm font-medium text-[#DC2626]";
+    return;
+  }
+  try {
+    const res = await api("/admin/doctors", {
+      method: "POST",
+      body: JSON.stringify({ hospitalId: hospitalEl.value, name, dept }),
+    });
+    resEl.textContent = `Added ${res.name} (${res.dept}) to ${res.hospitalId}.`;
+    resEl.className = "mt-2 text-sm font-medium text-[#16A34A]";
+    document.getElementById("newDocName").value = "";
+    showToast(`Added ${res.name}`, "success");
+    refreshAll();
+  } catch (e) {
+    resEl.textContent = e.message;
+    resEl.className = "mt-2 text-sm font-medium text-[#DC2626]";
+  }
+});
+
+document.getElementById("createSingleSlotBtn").addEventListener("click", async () => {
+  const t = document.getElementById("customSlotTime").value.trim();
+  const resEl = document.getElementById("slotActionResult");
+  if (!t) {
+    resEl.textContent = "Enter a slot time like 19:00.";
+    resEl.className = "mt-2 text-sm font-semibold text-[#DC2626]";
+    return;
+  }
+  try {
+    const res = await api("/admin/slots", {
+      method: "POST",
+      body: JSON.stringify({ hospitalId: hospitalEl.value, doctorId: slotDocEl.value, date: dateEl.value, times: [t] }),
+    });
+    resEl.textContent = res.created ? `Created slot ${t} for ${hospitalEl.value}.` : `Slot ${t} already exists.`;
+    resEl.className = "mt-2 text-sm font-semibold text-[#16A34A]";
+    document.getElementById("customSlotTime").value = "";
+    loadAdminSlots();
+    loadStats();
+  } catch (e) {
+    resEl.textContent = e.message;
+    resEl.className = "mt-2 text-sm font-semibold text-[#DC2626]";
+  }
+});
+
+document.getElementById("createSlotsBtn").addEventListener("click", async () => {
+  const resEl = document.getElementById("slotActionResult");
+  try {
+    const res = await api("/admin/slots", {
+      method: "POST",
+      body: JSON.stringify({ hospitalId: hospitalEl.value, doctorId: slotDocEl.value, date: dateEl.value }),
+    });
+    resEl.textContent = `Created ${res.created} slots (${res.skipped} existing kept).`;
+    resEl.className = "mt-2 text-sm font-semibold text-[#16A34A]";
+    loadAdminSlots();
+    loadStats();
+  } catch (e) {
+    resEl.textContent = e.message;
+    resEl.className = "mt-2 text-sm font-semibold text-[#DC2626]";
+  }
+});
+
+refreshAll();
+</script>
+</body>
+</html>

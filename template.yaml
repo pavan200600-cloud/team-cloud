@@ -1,0 +1,484 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Team Cloud - Tele-Consultation Scheduling and Virtual Queue Platform
+  CLOUDNEX Round 2 MVP. Mumbai (ap-south-1) only. All writes go to Mumbai.
+  Multi-region Singapore, real Amazon Chime video and full Admin are
+  DESIGNED ONLY and are NOT deployed in this MVP.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+    Environment:
+      Variables:
+        SLOTS_TABLE: !Ref SlotsTable
+        APPOINTMENTS_TABLE: !Ref AppointmentsTable
+        QUEUE_TABLE: !Ref QueueTable
+        CONNECTIONS_TABLE: !Ref ConnectionsTable
+        REPORTS_BUCKET: !Ref ReportsBucket
+        WS_ENDPOINT: !Sub 'https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/Prod'
+
+Resources:
+  # ---------------- DynamoDB (On-Demand, pay-per-use) ----------------
+  SlotsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-Slots'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  AppointmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-Appointments'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: appointmentId
+          AttributeType: S
+        - AttributeName: patientId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: appointmentId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PatientIndex
+          KeySchema:
+            - AttributeName: patientId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  QueueTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-Queue'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  ConnectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-Connections'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: connectionId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: connectionId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # ---------------- HTTP API ----------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+        AllowHeaders:
+          - '*'
+          - Authorization
+          - Content-Type
+
+  # ---------------- WebSocket API (API Gateway V2) ----------------
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${AWS::StackName}-websocket'
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+
+  WebSocketDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn:
+      - ConnectRoute
+      - DisconnectRoute
+      - DefaultRoute
+    Properties:
+      ApiId: !Ref WebSocketApi
+
+  WebSocketStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      DeploymentId: !Ref WebSocketDeployment
+      StageName: Prod
+      AutoDeploy: true
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      AuthorizationType: NONE
+      Target: !Join ['/', ['integrations', !Ref ConnectIntegration]]
+
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $disconnect
+      AuthorizationType: NONE
+      Target: !Join ['/', ['integrations', !Ref DisconnectIntegration]]
+
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $default
+      AuthorizationType: NONE
+      Target: !Join ['/', ['integrations', !Ref DefaultIntegration]]
+
+  ConnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${RealtimeFunction.Arn}/invocations'
+
+  DisconnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${RealtimeFunction.Arn}/invocations'
+
+  DefaultIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${RealtimeFunction.Arn}/invocations'
+
+  # ---------------- Lambda functions ----------------
+  SchedulingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-scheduling-fn'
+      CodeUri: src/scheduling/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QueueTable
+        - S3CrudPolicy:
+            BucketName: !Ref ReportsBucket
+      Events:
+        BookAppointment:
+          Type: HttpApi
+          Properties:
+            Path: /appointments
+            Method: POST
+            ApiId: !Ref HttpApi
+        ListAppointments:
+          Type: HttpApi
+          Properties:
+            Path: /appointments
+            Method: GET
+            ApiId: !Ref HttpApi
+        GetSlots:
+          Type: HttpApi
+          Properties:
+            Path: /slots
+            Method: GET
+            ApiId: !Ref HttpApi
+        GetQueue:
+          Type: HttpApi
+          Properties:
+            Path: /queue
+            Method: GET
+            ApiId: !Ref HttpApi
+        GetQueueToken:
+          Type: HttpApi
+          Properties:
+            Path: /queue/{token}
+            Method: GET
+            ApiId: !Ref HttpApi
+        CancelAppointment:
+          Type: HttpApi
+          Properties:
+            Path: /appointments/{id}/cancel
+            Method: PUT
+            ApiId: !Ref HttpApi
+        RescheduleAppointment:
+          Type: HttpApi
+          Properties:
+            Path: /appointments/{id}/reschedule
+            Method: PUT
+            ApiId: !Ref HttpApi
+        NoShowAppointment:
+          Type: HttpApi
+          Properties:
+            Path: /appointments/{id}/no-show
+            Method: PUT
+            ApiId: !Ref HttpApi
+        UploadAppointmentReport:
+          Type: HttpApi
+          Properties:
+            Path: /appointments/{id}/report
+            Method: POST
+            ApiId: !Ref HttpApi
+        GetAppointmentReport:
+          Type: HttpApi
+          Properties:
+            Path: /appointments/{id}/report
+            Method: GET
+            ApiId: !Ref HttpApi
+
+  QueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-queue-fn'
+      CodeUri: src/queue/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QueueTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+      Events:
+        NextPatient:
+          Type: HttpApi
+          Properties:
+            Path: /queue/next
+            Method: POST
+            ApiId: !Ref HttpApi
+        JoinQueue:
+          Type: HttpApi
+          Properties:
+            Path: /queue/join
+            Method: POST
+            ApiId: !Ref HttpApi
+
+  RealtimeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-realtime-fn'
+      CodeUri: src/realtime/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ConnectionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QueueTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - execute-api:ManageConnections
+              Resource: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/Prod/POST/@connections/*'
+      Events:
+        QueueStream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt QueueTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 10
+
+  ConsultFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-consult-fn'
+      CodeUri: src/consult/
+      Handler: app.lambda_handler
+      Events:
+        JoinVideo:
+          Type: HttpApi
+          Properties:
+            Path: /video/join
+            Method: POST
+            ApiId: !Ref HttpApi
+
+  NotifyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-notify-fn'
+      CodeUri: src/notify/
+      Handler: app.lambda_handler
+      Events:
+        NotifyManual:
+          Type: HttpApi
+          Properties:
+            Path: /notify
+            Method: POST
+            ApiId: !Ref HttpApi
+
+  AdminFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-admin-fn'
+      CodeUri: src/admin/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QueueTable
+      Events:
+        GetDoctors:
+          Type: HttpApi
+          Properties:
+            Path: /admin/doctors
+            Method: GET
+            ApiId: !Ref HttpApi
+        AddDoctor:
+          Type: HttpApi
+          Properties:
+            Path: /admin/doctors
+            Method: POST
+            ApiId: !Ref HttpApi
+        CreateSlots:
+          Type: HttpApi
+          Properties:
+            Path: /admin/slots
+            Method: POST
+            ApiId: !Ref HttpApi
+        BlockSlot:
+          Type: HttpApi
+          Properties:
+            Path: /admin/slots/block
+            Method: PUT
+            ApiId: !Ref HttpApi
+        GetStats:
+          Type: HttpApi
+          Properties:
+            Path: /admin/stats
+            Method: GET
+            ApiId: !Ref HttpApi
+
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-auth-fn'
+      CodeUri: src/auth/
+      Handler: app.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SlotsTable
+      Events:
+        AuthLogin:
+          Type: HttpApi
+          Properties:
+            Path: /auth/login
+            Method: POST
+            ApiId: !Ref HttpApi
+        AuthRegister:
+          Type: HttpApi
+          Properties:
+            Path: /auth/register
+            Method: POST
+            ApiId: !Ref HttpApi
+        AuthMe:
+          Type: HttpApi
+          Properties:
+            Path: /auth/me
+            Method: GET
+            ApiId: !Ref HttpApi
+        AuthSendOtp:
+          Type: HttpApi
+          Properties:
+            Path: /auth/send-otp
+            Method: POST
+            ApiId: !Ref HttpApi
+        AuthVerifyOtp:
+          Type: HttpApi
+          Properties:
+            Path: /auth/verify-otp
+            Method: POST
+            ApiId: !Ref HttpApi
+
+  ReportsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${AWS::StackName}-reports-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${AWS::StackName}-frontend-${AWS::AccountId}'
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: false
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: false
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: PublicReadFrontend
+            Effect: Allow
+            Principal: '*'
+            Action: s3:GetObject
+            Resource: !Sub '${FrontendBucket.Arn}/*'
+
+Outputs:
+  FrontendWebsiteUrl:
+    Description: Live S3 static website URL for the frontend
+    Value: !GetAtt FrontendBucket.WebsiteURL
+  HttpApiUrl:
+    Description: HTTP API base URL - copy into frontend/config.js as API_URL
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  WebSocketUrl:
+    Description: WebSocket URL - copy into frontend/config.js as WS_URL
+    Value: !Sub 'wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/Prod'
+  FrontendBucketName:
+    Description: S3 bucket for the frontend (deploy with deploy-frontend.sh)
+    Value: !Ref FrontendBucket
+  SlotsTableName:
+    Value: !Ref SlotsTable
+  AppointmentsTableName:
+    Value: !Ref AppointmentsTable
+  QueueTableName:
+    Value: !Ref QueueTable
